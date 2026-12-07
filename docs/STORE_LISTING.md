@@ -113,32 +113,31 @@ Bluetooth 범위 안에 들어오면 결과가 폰으로 자동 전송됩니다.
 
 ---
 
-## What's New (2.0.0)
+## What's New (2.1.1)
 
 ```
-New look, matching the HyroxSim 2.0 phone app.
-• Progress ring: 16 blocks around the screen — gold when a run or station
-  beat its goal, orange when it did not.
-• Bigger, bolder race clock with the goal delta right under it.
-• Button hints at START and BACK, so you never guess which key does what.
-• New finish summary with your slowest station and paged splits.
-• Station target and weight shown during each station.
-• Fix: a discarded workout could still be sent to the phone.
+Native Garmin AMOLED UI & Typography Overhaul + Season 8–9 Benchmarks.
+• Native Bionic Sports Typography: Tall, upright condensed digits with strict
+  tabular widths for zero clock jitter on Forerunner, fenix, and vivoactive.
+• Modern AMOLED Card & Capsule HUD: Elevated dark focus cards, semantic phase
+  capsules (Run Cyan / Station Gold / RoxZone Coral), tinted goal delta pills,
+  and subtle hardware button arc ticks replacing legacy white blocks.
+• On-Wrist Season 8–9 Goal Tiers: Pick Median, Top 25%, Top 10%, or Seoul Avg
+  right on the watch, plus full Run / RoxZone / Station post-race breakdown.
 ```
 
 또는 한국어로:
 
 ```
-HyroxSim 2.0 폰 앱과 같은 새 디자인.
-• 진행 링: 화면 테두리 16칸 — 목표보다 빠르면 골드, 느리면 오렌지.
-• 더 크고 굵은 구간 시계와 바로 아래 목표 대비 시간.
-• START·BACK 버튼 옆에 동작 표시.
-• 새 완주 요약(가장 오래 걸린 스테이션)과 페이지식 구간 기록.
-• 스테이션 중 목표 거리·횟수와 무게 표시.
-• 수정: 버린 운동이 폰으로 전송될 수 있던 문제.
+네이티브 가민 AMOLED UI·타이포그래피 전면 개편 및 시즌 8–9 벤치마크 반영.
+• 네이티브 스포츠 타이포그래피: 가로로 퍼져 보이던 폰트를 가민 네이티브
+  세로형 Bionic 폰트와 고정폭(Tabular) 숫자로 교체해 시계 떨림을 제거했습니다.
+• 모던 AMOLED 카드 & 캡슐 HUD: 라운드 포커스 카드, 구간별 시맨틱 캡슐
+  (Run 시안 · Station 골드 · RoxZone 코랄), 델타 필, 베젤 버튼 아크 틱 적용.
+• 워치 내 시즌 8–9 목표 티어 선택기 및 Run/Rox/Station 완주 분석 지원.
 ```
 
-이전: 1.0.0 — 첫 출시.
+이전: 2.0.0 — APEX CARBON 2.0 디자인 개편. 1.0.0 — 첫 출시.
 
 ---
 
@@ -201,7 +200,7 @@ tools/screenshots/shoot.sh tour fr965 bin/tour.prg
 | `04_workout.png` | 운동 중 스테이션 (`station`) |
 | `05_finish.png` | 결과 요약 (`result`) |
 
-기기별 전체 화면 캡처는 `docs/screenshots/2.0/` 에 있다.
+기기별 전체 화면 캡처는 `docs/screenshots/2.1/` 에 있다.
 
 ---
 

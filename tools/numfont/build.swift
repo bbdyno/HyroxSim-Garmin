@@ -4,14 +4,13 @@
 //
 //  Created by bbdyno on 10/12/26.
 //
-//  Bakes the 2.0 UI fonts (BMFont .fnt + PNG atlas) for every supported
-//  screen size. Connect IQ has no heavy italic face and vívoactive 5 has no
-//  scalable fonts at all, so the hero numbers are rasterised here instead:
-//  Roboto Black, sheared for the italic, one set per display diameter.
+//  Bakes the 2.1.1 UI fonts (BMFont .fnt + PNG atlas) for every supported
+//  screen size using Garmin's native Bionic sports fonts with tall, upright
+//  athletic proportions and tabular digits.
 //
 //  Usage:  swift tools/numfont/build.swift [fontDir]
 //  fontDir defaults to the Connect IQ SDK font folder, which ships
-//  Roboto-Black.ttf (Apache-2.0). Nothing is downloaded.
+//  Bionic_Bold.ttf and Bionic_semibold.ttf. Nothing is downloaded.
 //
 
 import CoreGraphics
@@ -30,7 +29,10 @@ struct FontSpec {
     let file: String
     let size: Double        // in 1/200ths of the display diameter
     let shear: Double       // 0 = upright
+    let scaleX: Double      // horizontal scale (< 1.0 = sleek condensed)
     let tracking: Double    // extra advance, in em
+    let tabularDigits: Bool // true = '0'..'9' share identical xadvance
+    let mathMinus: Bool     // true = draw U+2212 under ASCII '-'
     let chars: String
 }
 
@@ -50,12 +52,12 @@ let targets: [(dir: String, diameter: Double, capBoost: Double)] = [
 
 func specs(capBoost: Double) -> [FontSpec] {
     return [
-        FontSpec(id: "numHero", file: "Roboto-Black.ttf", size: 68, shear: 0.2, tracking: -0.02, chars: digits),
-        FontSpec(id: "numHeroSm", file: "Roboto-Black.ttf", size: 54, shear: 0.2, tracking: -0.02, chars: digits),
-        FontSpec(id: "numBig", file: "Roboto-Black.ttf", size: 34, shear: 0.2, tracking: -0.01, chars: signed),
-        FontSpec(id: "numMid", file: "Roboto-Black.ttf", size: 25, shear: 0.2, tracking: 0.0, chars: signed),
-        FontSpec(id: "txtTitle", file: "Roboto-Black.ttf", size: 14 * capBoost, shear: 0, tracking: 0.03, chars: upper),
-        FontSpec(id: "txtCap", file: "Roboto-Black.ttf", size: 10.5 * capBoost, shear: 0, tracking: 0.14, chars: upper),
+        FontSpec(id: "numHero", file: "Bionic_Bold.ttf", size: 72, shear: 0.0, scaleX: 0.86, tracking: -0.01, tabularDigits: true, mathMinus: true, chars: digits),
+        FontSpec(id: "numHeroSm", file: "Bionic_Bold.ttf", size: 56, shear: 0.0, scaleX: 0.86, tracking: -0.01, tabularDigits: true, mathMinus: true, chars: digits),
+        FontSpec(id: "numBig", file: "Bionic_Bold.ttf", size: 35, shear: 0.0, scaleX: 0.86, tracking: -0.005, tabularDigits: true, mathMinus: true, chars: signed),
+        FontSpec(id: "numMid", file: "Bionic_Bold.ttf", size: 25, shear: 0.0, scaleX: 0.86, tracking: 0.0, tabularDigits: true, mathMinus: true, chars: signed),
+        FontSpec(id: "txtTitle", file: "Bionic_semibold.ttf", size: 14.5 * capBoost, shear: 0.0, scaleX: 0.94, tracking: 0.025, tabularDigits: false, mathMinus: false, chars: upper),
+        FontSpec(id: "txtCap", file: "Bionic_semibold.ttf", size: 11.0 * capBoost, shear: 0.0, scaleX: 0.94, tracking: 0.055, tabularDigits: false, mathMinus: false, chars: upper),
     ]
 }
 
@@ -108,25 +110,32 @@ func build(spec: FontSpec, diameter: Double, outDir: URL) {
     for scalar in spec.chars.unicodeScalars {
         var path: CGPath?
         var advance: CGFloat = 0
-        // Shear about mid cap-height so slanted text stays optically centred.
-        var t = CGAffineTransform(a: 1, b: 0, c: CGFloat(spec.shear), d: 1,
+        // Scale horizontally for sleek condensed proportions, optionally shear about mid cap-height.
+        var t = CGAffineTransform(a: CGFloat(spec.scaleX), b: 0, c: CGFloat(spec.shear), d: 1,
                                   tx: -CGFloat(spec.shear) * cap / 2, ty: 0)
         if scalar.value == 0x2665 {
             let heart = heartPath(cap: cap)
             path = heart
             advance = heart.boundingBoxOfPath.width
         } else {
-            // Number fonts: draw the real minus sign under the ASCII hyphen id.
-            let source = (scalar == "-" && spec.shear > 0) ? "\u{2212}" : String(scalar)
+            // Number fonts: draw the math minus sign under the ASCII hyphen id when present.
+            var source = String(scalar)
+            if scalar == "-" && spec.mathMinus {
+                var minusChars = Array("\u{2212}".utf16)
+                var minusCg = [CGGlyph](repeating: 0, count: minusChars.count)
+                if CTFontGetGlyphsForCharacters(font, &minusChars, &minusCg, minusChars.count), minusCg[0] != 0 {
+                    source = "\u{2212}"
+                }
+            }
             var chars = Array(source.utf16)
             var cg = [CGGlyph](repeating: 0, count: chars.count)
             guard CTFontGetGlyphsForCharacters(font, &chars, &cg, chars.count), cg[0] != 0 else {
-                FileHandle.standardError.write("missing glyph U+\(String(scalar.value, radix: 16))\n".data(using: .utf8)!)
+                FileHandle.standardError.write("missing glyph U+\(String(scalar.value, radix: 16)) in \(spec.file)\n".data(using: .utf8)!)
                 exit(1)
             }
             var adv = CGSize.zero
             CTFontGetAdvancesForGlyphs(font, .horizontal, &cg, &adv, 1)
-            advance = adv.width
+            advance = adv.width * CGFloat(spec.scaleX)
             path = CTFontCreatePathForGlyph(font, cg[0], &t)
         }
         let adv = Int((advance + CGFloat(spec.tracking) * px).rounded())
@@ -139,13 +148,27 @@ func build(spec: FontSpec, diameter: Double, outDir: URL) {
         glyphs.append(Glyph(code: scalar.value, path: path, box: box, advance: adv))
     }
 
+    // Strict tabular digit widths so live ticking clocks never jitter horizontally.
+    if spec.tabularDigits {
+        let maxDigitAdv = glyphs.filter { $0.code >= 0x30 && $0.code <= 0x39 }.map { $0.advance }.max() ?? 0
+        if maxDigitAdv > 0 {
+            glyphs = glyphs.map { g in
+                guard g.code >= 0x30 && g.code <= 0x39, g.advance < maxDigitAdv else { return g }
+                let delta = CGFloat(maxDigitAdv - g.advance) / 2.0
+                let dx = delta.rounded()
+                return Glyph(code: g.code, path: g.path, box: g.box.offsetBy(dx: dx, dy: 0),
+                             advance: maxDigitAdv, shift: g.shift + dx)
+            }
+        }
+    }
+
     // Connect IQ handles negative x offsets inconsistently — shift the whole
     // face right so the leftmost glyph starts at 0 (spacing is unchanged).
     let shift = -(glyphs.filter { $0.box.width > 0 }.map { $0.box.minX }.min() ?? 0)
     if shift > 0 {
         glyphs = glyphs.map {
             Glyph(code: $0.code, path: $0.path, box: $0.box.offsetBy(dx: shift, dy: 0),
-                  advance: $0.advance, shift: shift)
+                  advance: $0.advance, shift: $0.shift + shift)
         }
     }
 

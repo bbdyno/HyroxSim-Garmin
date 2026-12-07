@@ -106,22 +106,41 @@ class ResultSummary {
     function draw(dc as Graphics.Dc) as Void {
         var cap = Fonts.cap();
         Ring.draw(dc, states, states.size(), null);
-        Ui.text(dc, 100, 42, cap, Palette.GREY,
-            complete ? "FINISH" : "ENDED EARLY", Ui.CENTER);
-        Ui.text(dc, 100, 81, Fonts.big(), Styles.COLOR_TEXT,
-            Styles.formatClock(totalMs), Ui.CENTER);
-        Ui.text(dc, 100, 109, Fonts.mid(), Styles.colorForDelta(deltaMs),
-            Styles.formatDelta(deltaMs), Ui.CENTER);
 
-        // Keep horizontal span inside x=44..143 so SAVE (y=62) and DONE (y=138)
-        // button hints remain unobstructed on all round panels down to 260 px.
-        Ui.hairline(dc, 122, 44, 143);
-        _drawSplitSummaryRow(dc, 132, Palette.CYAN, "RUN",
+        var statusLabel = complete ? "RACE COMPLETE" : "ENDED EARLY";
+        if (complete && dc.getTextWidthInPixels(statusLabel, cap) > Ui.px(dc, 92)) {
+            statusLabel = "FINISH";
+        }
+        var statusColor = complete ? Palette.EMERALD : Palette.CORAL;
+        var statusBg = complete ? Palette.PILL_EMERALD_BG : Palette.PILL_CORAL_BG;
+        Ui.pill(dc, 100, 32, 4.5, 12, statusBg, statusColor, statusColor, cap, statusLabel);
+
+        Ui.text(dc, 100, 70, Fonts.big(), Styles.COLOR_TEXT,
+            Styles.formatClock(totalMs), Ui.CENTER);
+
+        var deltaColor = Styles.colorForDelta(deltaMs);
+        var deltaBg = Styles.pillBgForDelta(deltaMs);
+        Ui.pill(dc, 100, 100, 5, 22, deltaBg, deltaColor, deltaColor,
+            Fonts.mid(), Styles.formatDelta(deltaMs));
+
+        // Sleek rounded summary card kept inside x=41..139 so DONE (y=144)
+        // stays unobstructed and the card clears the inner ring down to 260 px.
+        var cardX = Ui.px(dc, 41);
+        var cardY = Ui.px(dc, 118);
+        var cardW = Ui.px(dc, 98);
+        var cardH = Ui.px(dc, 45);
+        var cardR = Ui.px(dc, 9);
+        dc.setColor(Palette.SURFACE, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(cardX, cardY, cardW, cardH, cardR);
+        dc.setColor(Palette.SURFACE_BORDER, Graphics.COLOR_TRANSPARENT);
+        dc.drawRoundedRectangle(cardX, cardY, cardW, cardH, cardR);
+
+        _drawSplitSummaryRow(dc, 127, Palette.CYAN, "RUN",
             Styles.formatClock(runMs), Styles.COLOR_TEXT);
-        _drawSplitSummaryRow(dc, 144.5, Palette.CORAL, "ROX",
+        _drawSplitSummaryRow(dc, 140.5, Palette.CORAL, "ROX",
             hasRox ? Styles.formatClock(roxMs) : "--",
             hasRox ? Styles.COLOR_TEXT : Palette.DIM);
-        _drawSplitSummaryRow(dc, 157, Palette.GOLD, "STA",
+        _drawSplitSummaryRow(dc, 154, Palette.GOLD, "STA",
             Styles.formatClock(stationMs), Styles.COLOR_TEXT);
     }
 
@@ -134,9 +153,9 @@ class ResultSummary {
             valueColor as Number) as Void {
         var cap = Fonts.cap();
         dc.setColor(accentColor, Graphics.COLOR_TRANSPARENT);
-        dc.fillRectangle(Ui.px(dc, 44), Ui.px(dc, yUnits - 4), Ui.px(dc, 2.5), Ui.px(dc, 8));
-        Ui.text(dc, 50, yUnits, cap, accentColor, label, Ui.LEFT);
-        Ui.text(dc, 143, yUnits, cap, valueColor, value, Ui.RIGHT);
+        dc.fillCircle(Ui.px(dc, 49), Ui.px(dc, yUnits), Ui.px(dc, 2.2));
+        Ui.text(dc, 56, yUnits, cap, accentColor, label, Ui.LEFT);
+        Ui.text(dc, 132, yUnits, cap, valueColor, value, Ui.RIGHT);
     }
 }
 
@@ -204,76 +223,84 @@ class ResultView extends WatchUi.View {
         }
 
         var records = (engine as WorkoutEngine).records as Array;
-        Ui.text(dc, 100, 27, cap, Palette.GOLD, "SPLITS", Ui.CENTER);
+        Ui.text(dc, 100, 24, cap, Palette.GOLD, "SPLITS", Ui.CENTER);
         var first = (_page - 2) * ROWS_PER_PAGE;
         for (var row = 0; row < ROWS_PER_PAGE; row += 1) {
             var idx = first + row;
             if (idx >= records.size()) { break; }
-            _drawRow(dc, records, idx, 41 + row * 29, 29, row > 0);
+            _drawRow(dc, records, idx, 38 + row * 31, 28);
         }
-        Ui.text(dc, 100, 172, cap, Palette.DIM,
-            _page.toString() + " / " + (pages - 1).toString(), Ui.CENTER);
+        Ui.pill(dc, 100, 173, 4, 11, Palette.SURFACE_PILL, Palette.BORDER_DIM,
+            Palette.GREY, cap, _page.toString() + " / " + (pages - 1).toString());
     }
 
     private function _drawBreakdownPage(dc as Graphics.Dc, pages as Number) as Void {
         var cap = Fonts.cap();
-        Ui.text(dc, 100, 27, cap, Palette.GOLD, "BREAKDOWN", Ui.CENTER);
+        Ui.text(dc, 100, 24, cap, Palette.GOLD, "BREAKDOWN", Ui.CENTER);
 
-        _drawBreakdownRow(dc, 41, 29, false, Palette.CYAN, "RUN",
+        _drawBreakdownRow(dc, 38, 28, Palette.CYAN, "RUN",
             _summary.runMs, _summary.runTargetMs, true);
-        _drawBreakdownRow(dc, 70, 29, true, Palette.CORAL, "ROX ZONE",
+        _drawBreakdownRow(dc, 69, 28, Palette.CORAL, "ROX ZONE",
             _summary.roxMs, _summary.roxTargetMs, _summary.hasRox);
-        _drawBreakdownRow(dc, 99, 29, true, Palette.GOLD, "STATION",
+        _drawBreakdownRow(dc, 100, 28, Palette.GOLD, "STATION",
             _summary.stationMs, _summary.stationTargetMs, true);
 
         if (_summary.worstName != null) {
-            var barColor = _summary.worstBehind ? Palette.CORAL : Palette.EMERALD;
+            var dotColor = _summary.worstBehind ? Palette.CORAL : Palette.EMERALD;
             var actualWorst = _summary.worstTargetMs + _summary.worstDeltaMs;
-            _drawBreakdownRow(dc, 128, 29, true, barColor,
+            _drawBreakdownRow(dc, 131, 28, dotColor,
                 "SLOW " + (_summary.worstName as String),
                 actualWorst, _summary.worstTargetMs, true);
         }
 
-        Ui.text(dc, 100, 172, cap, Palette.DIM,
-            "1 / " + (pages - 1).toString(), Ui.CENTER);
+        Ui.pill(dc, 100, 173, 4, 11, Palette.SURFACE_PILL, Palette.BORDER_DIM,
+            Palette.GREY, cap, "1 / " + (pages - 1).toString());
     }
 
     private function _drawBreakdownRow(
             dc as Graphics.Dc,
             top as Number,
             height as Number,
-            divider as Boolean,
-            barColor as Number,
+            dotColor as Number,
             label as String,
             actualMs as Long,
             targetMs as Long,
             active as Boolean) as Void {
         var cap = Fonts.cap();
-        var half = Ui.halfChord(97, 41);
-        var left = 100 - half + 5;
-        var right = 100 + half - 5;
+        var half = Ui.halfChord(94, 38);
+        var left = 100 - half + 4;
+        var right = 100 + half - 4;
 
-        if (divider) { Ui.hairline(dc, top, left, right); }
+        var rx = Ui.px(dc, left);
+        var ry = Ui.px(dc, top);
+        var rw = Ui.px(dc, right - left);
+        var rh = Ui.px(dc, height);
+        var rr = Ui.px(dc, 7);
+        dc.setColor(Palette.SURFACE_ROW, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(rx, ry, rw, rh, rr);
+        dc.setColor(Palette.SURFACE_BORDER, Graphics.COLOR_TRANSPARENT);
+        dc.drawRoundedRectangle(rx, ry, rw, rh, rr);
 
-        dc.setColor(barColor, Graphics.COLOR_TRANSPARENT);
-        dc.fillRectangle(Ui.px(dc, left), Ui.px(dc, top + 5), Ui.px(dc, 2.5), Ui.px(dc, height - 10));
-
-        var textLeft = left + 7;
         var y1 = top + 9;
-        var y2 = top + 21;
+        var y2 = top + 20;
+        dc.setColor(dotColor, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(Ui.px(dc, left + 6), Ui.px(dc, y1), Ui.px(dc, 2.2));
+
+        var textLeft = left + 12;
+        var textRight = right - 5;
         Ui.text(dc, textLeft, y1, cap, Styles.COLOR_TEXT,
-            Ui.fit(dc, label, cap, Ui.px(dc, right - textLeft - 38)), Ui.LEFT);
+            Ui.fit(dc, label, cap, Ui.px(dc, textRight - textLeft - 28)), Ui.LEFT);
         if (!active) {
-            Ui.text(dc, right, y1, cap, Palette.DIM, "--", Ui.RIGHT);
+            Ui.text(dc, textRight, y1, cap, Palette.DIM, "--", Ui.RIGHT);
             Ui.text(dc, textLeft, y2, cap, Palette.DIM, "ROX OFF", Ui.LEFT);
             return;
         }
-        Ui.text(dc, right, y1, cap, Styles.COLOR_TEXT, Styles.formatClock(actualMs), Ui.RIGHT);
+        Ui.text(dc, textRight, y1, cap, Styles.COLOR_TEXT, Styles.formatClock(actualMs), Ui.RIGHT);
         if (targetMs > 0l) {
             var deltaMs = actualMs - targetMs;
             Ui.text(dc, textLeft, y2, cap, Palette.DIM,
                 "GOAL " + Styles.formatClock(targetMs), Ui.LEFT);
-            Ui.text(dc, right, y2, cap, Styles.colorForDelta(deltaMs),
+            Ui.text(dc, textRight, y2, cap, Styles.colorForDelta(deltaMs),
                 Styles.formatDelta(deltaMs), Ui.RIGHT);
         }
     }
@@ -283,30 +310,37 @@ class ResultView extends WatchUi.View {
             records as Array,
             idx as Number,
             top as Number,
-            height as Number,
-            divider as Boolean) as Void {
+            height as Number) as Void {
         var rec = records[idx] as Dictionary;
         var type = rec[SegmentRecord.TYPE] as String;
         var cap = Fonts.cap();
 
-        // One column for every row: as wide as the first row's top edge,
-        // the narrowest point of the list on a round screen.
-        var half = Ui.halfChord(97, 41);
-        var left = 100 - half + 5;
-        var right = 100 + half - 5;
+        // One column for every row: inside the round bezel at top/bottom.
+        var half = Ui.halfChord(94, 38);
+        var left = 100 - half + 4;
+        var right = 100 + half - 4;
 
-        if (divider) { Ui.hairline(dc, top, left, right); }
+        var rx = Ui.px(dc, left);
+        var ry = Ui.px(dc, top);
+        var rw = Ui.px(dc, right - left);
+        var rh = Ui.px(dc, height);
+        var rr = Ui.px(dc, 7);
+        dc.setColor(Palette.SURFACE_ROW, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(rx, ry, rw, rh, rr);
+        dc.setColor(Palette.SURFACE_BORDER, Graphics.COLOR_TRANSPARENT);
+        dc.drawRoundedRectangle(rx, ry, rw, rh, rr);
 
-        var barColor = Styles.colorForSegmentType(type);
-        dc.setColor(barColor, Graphics.COLOR_TRANSPARENT);
-        dc.fillRectangle(Ui.px(dc, left), Ui.px(dc, top + 5), Ui.px(dc, 2.5), Ui.px(dc, height - 10));
-
-        var textLeft = left + 7;
         var y1 = top + 9;
-        var y2 = top + 21;
+        var y2 = top + 20;
+        var dotColor = Styles.colorForSegmentType(type);
+        dc.setColor(dotColor, Graphics.COLOR_TRANSPARENT);
+        dc.fillCircle(Ui.px(dc, left + 6), Ui.px(dc, y1), Ui.px(dc, 2.2));
+
+        var textLeft = left + 12;
+        var textRight = right - 5;
         var durMs = SegmentRecord.activeDurationMs(rec);
         Ui.text(dc, textLeft, y1, cap, Styles.COLOR_TEXT, _rowLabel(rec, records, idx), Ui.LEFT);
-        Ui.text(dc, right, y1, cap, Styles.COLOR_TEXT, Styles.formatClock(durMs), Ui.RIGHT);
+        Ui.text(dc, textRight, y1, cap, Styles.COLOR_TEXT, Styles.formatClock(durMs), Ui.RIGHT);
 
         var targets = _goal[GoalStore.TARGET_SEGMENTS_MS] as Array?;
         if (targets != null && idx < targets.size() && targets[idx] != null) {
@@ -314,7 +348,7 @@ class ResultView extends WatchUi.View {
             var deltaMs = durMs - targetMs;
             Ui.text(dc, textLeft, y2, cap, Palette.DIM,
                 "GOAL " + Styles.formatClock(targetMs), Ui.LEFT);
-            Ui.text(dc, right, y2, cap, Styles.colorForDelta(deltaMs),
+            Ui.text(dc, textRight, y2, cap, Styles.colorForDelta(deltaMs),
                 Styles.formatDelta(deltaMs), Ui.RIGHT);
         }
     }

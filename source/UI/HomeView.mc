@@ -27,7 +27,7 @@ class HomeView extends WheelView {
 
     function initialize() {
         WheelView.initialize("HYROX SIM");
-        showRing = true;
+        showRing = false;
         _rebuild();
     }
 

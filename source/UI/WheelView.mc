@@ -91,8 +91,8 @@ class WheelView extends WatchUi.View {
 
     // Which row a touch at pixel y landed on: -1 previous, 0 focused, 1 next.
     function rowAt(y as Number, height as Number) as Number {
-        if (y < height * 70 / 200) { return -1; }
-        if (y > height * 130 / 200) { return 1; }
+        if (y < height * 72 / 200) { return -1; }
+        if (y > height * 128 / 200) { return 1; }
         return 0;
     }
 
@@ -103,54 +103,95 @@ class WheelView extends WatchUi.View {
         var cap = Fonts.cap();
         if (showRing) {
             Ring.draw(dc, null, 16, Palette.GOLD);
+        } else {
+            // Subtle top bezel accent arc (70°..110°).
+            var arcPen = dc.getWidth() >= 360 ? 3 : 2;
+            dc.setColor(Palette.GOLD, Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(arcPen);
+            dc.drawArc(dc.getWidth() / 2, dc.getHeight() / 2,
+                Ui.px(dc, 96), Graphics.ARC_COUNTER_CLOCKWISE, 70, 110);
+            dc.setPenWidth(1);
         }
 
-        Ui.text(dc, 100, 25, cap, Palette.GOLD, header, Ui.CENTER);
+        Ui.text(dc, 100, 22, cap, Palette.GOLD, header, Ui.CENTER);
         if (header2 != null) {
-            Ui.text(dc, 100, 39, cap, header2Color, header2 as String, Ui.CENTER);
+            var h2Bg = _pillBgForColor(header2Color);
+            var h2Border = h2Bg == Palette.SURFACE_PILL ? Palette.BORDER_DIM : header2Color;
+            Ui.pill(dc, 100, 38, 4, 11.5, h2Bg, h2Border, header2Color, cap, header2 as String);
         }
 
-        var edge = showRing ? 16 : 10;
-        Ui.hairline(dc, 70, edge, 200 - edge);
-        Ui.hairline(dc, 130, edge, 200 - edge);
+        var cardX = Ui.px(dc, 18);
+        var cardY = Ui.px(dc, 73);
+        var cardW = Ui.px(dc, 164);
+        var cardH = Ui.px(dc, 54);
+        var cardR = Ui.px(dc, 12);
 
         var n = items.size();
         if (n == 0) {
+            dc.setColor(Palette.SURFACE, Graphics.COLOR_TRANSPARENT);
+            dc.fillRoundedRectangle(cardX, cardY, cardW, cardH, cardR);
+            dc.setColor(Palette.BORDER_CARD, Graphics.COLOR_TRANSPARENT);
+            dc.drawRoundedRectangle(cardX, cardY, cardW, cardH, cardR);
             Ui.text(dc, 100, 92, Fonts.title(), Styles.COLOR_TEXT, emptyTitle, Ui.CENTER);
-            Ui.text(dc, 100, 112, cap, Palette.GREY, emptySub, Ui.CENTER);
+            Ui.text(dc, 100, 111, cap, Palette.GREY, emptySub, Ui.CENTER);
             return;
         }
 
-        var x = 31;
-        // Focused row.
-        dc.setColor(Palette.GOLD, Graphics.COLOR_TRANSPARENT);
-        dc.fillRectangle(Ui.px(dc, 21), Ui.px(dc, 81), Ui.px(dc, 3), Ui.px(dc, 39));
+        // Focused rounded focus card.
+        dc.setColor(Palette.SURFACE, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(cardX, cardY, cardW, cardH, cardR);
+        dc.setColor(Palette.BORDER_CARD, Graphics.COLOR_TRANSPARENT);
+        dc.drawRoundedRectangle(cardX, cardY, cardW, cardH, cardR);
+
+        var x = 27;
+        var maxTextW = Ui.px(dc, (hintLabel != null ? 158 : 172) - x);
         var item = items[selected] as Dictionary;
-        _drawTitle(dc, item[:title] as String, x, 92, Ui.px(dc, 186 - x));
         var sub = item[:sub];
+        var titleY = sub != null ? 91 : 100;
+        _drawTitle(dc, item[:title] as String, x, titleY, maxTextW);
         if (sub != null) {
-            Ui.text(dc, x, 113, cap, Palette.GREY,
-                Ui.fit(dc, sub as String, cap, Ui.px(dc, 186 - x)), Ui.LEFT);
+            Ui.text(dc, x, 111, cap, Palette.GREY,
+                Ui.fit(dc, sub as String, cap, maxTextW), Ui.LEFT);
         }
 
-        // Button hint first: the previous row shares its height with the
-        // tab, so that row is cut to whatever room is left beside it.
-        var peekRight = Ui.px(dc, 164);
+        // Crisp right chevron inside the focused card when actionable.
+        if (hintLabel != null) {
+            var chevX = Ui.px(dc, 169);
+            var chevY = Ui.px(dc, 100);
+            var cw = Ui.px(dc, 2.5);
+            var ch = Ui.px(dc, 4.5);
+            dc.setColor(Palette.GOLD, Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(dc.getWidth() >= 360 ? 3 : 2);
+            dc.drawLine(chevX - cw, chevY - ch, chevX + cw, chevY);
+            dc.drawLine(chevX + cw, chevY, chevX - cw, chevY + ch);
+            dc.setPenWidth(1);
+        }
+
+        // Button hint sits at y = 56; keep previous peek row clear of it.
+        var peekRight = Ui.px(dc, 166);
         if (hintLabel != null) {
             peekRight = Ui.hint(dc, true, hintLabel as String) - Ui.px(dc, 4);
         }
         if (selected > 0) {
             _drawPeek(dc, items[selected - 1] as Dictionary,
-                x, 58, peekRight - Ui.px(dc, x));
+                x, 56, peekRight - Ui.px(dc, x));
         }
         if (selected < n - 1) {
             _drawPeek(dc, items[selected + 1] as Dictionary,
-                x, 143, Ui.px(dc, 164 - x));
+                x, 144, Ui.px(dc, 166 - x));
         }
         if (n > 1) {
-            Ui.text(dc, 100, 170, cap, Palette.DIM,
-                (selected + 1).toString() + " / " + n.toString(), Ui.CENTER);
+            Ui.pill(dc, 100, 172, 4, 11, Palette.SURFACE_PILL, Palette.BORDER_DIM,
+                Palette.GREY, cap, (selected + 1).toString() + " / " + n.toString());
         }
+    }
+
+    private function _pillBgForColor(c as Number) as Number {
+        if (c == Palette.EMERALD) { return Palette.PILL_EMERALD_BG; }
+        if (c == Palette.CORAL)   { return Palette.PILL_CORAL_BG; }
+        if (c == Palette.CYAN)    { return Palette.PILL_CYAN_BG; }
+        if (c == Palette.GOLD)    { return Palette.PILL_GOLD_BG; }
+        return Palette.SURFACE_PILL;
     }
 
     private function _drawTitle(

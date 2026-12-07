@@ -50,6 +50,7 @@ class ActiveWorkoutView extends WatchUi.View {
     private var _states as Array<Number>;
     private var _caption as String;
     private var _captionColor as Number;
+    private var _pillBg as Number;
     private var _name as String?;
     private var _nameIsTitle as Boolean;
     private var _foot as String?;
@@ -79,6 +80,7 @@ class ActiveWorkoutView extends WatchUi.View {
         _states = [] as Array<Number>;
         _caption = "";
         _captionColor = Styles.COLOR_TEXT;
+        _pillBg = Palette.SURFACE_PILL;
         _name = null;
         _nameIsTitle = false;
         _foot = null;
@@ -241,54 +243,72 @@ class ActiveWorkoutView extends WatchUi.View {
         Ring.draw(dc, _states, _states.size(), null);
 
         // Button hints. SELECT does nothing while paused, so no NEXT then.
+        var nextLeft = dc.getWidth();
         if (!paused) {
-            Ui.hint(dc, true, _isLast ? "DONE" : "NEXT");
+            nextLeft = Ui.hint(dc, true, _isLast ? "DONE" : "NEXT");
         }
         var menuLeft = Ui.hint(dc, false, "MENU");
 
-        // Header: caption, plus one line under it for everything but a run
-        // (station name, ROX destination, or the total while paused).
+        // Top phase capsule: RUN (cyan), STATION (gold), ROX ZONE (coral), or PAUSED.
+        var pillText = paused ? "PAUSED" : _caption;
+        var pillFg = paused ? Palette.GOLD : _captionColor;
+        var pillBg = paused ? Palette.PILL_GOLD_BG : _pillBg;
+        Ui.pill(dc, 100, 32, 4.5, 12, pillBg, pillFg, pillFg, cap, pillText);
+
+        // Secondary label: station name, ROX destination, or paused total.
         var second = _name;
         var secondIsTitle = _nameIsTitle;
         if (paused) {
             second = "TOTAL " + Styles.formatClock(eng.totalElapsedMs(nowMs));
             secondIsTitle = false;
         }
-        var heroY = 96;
         if (second != null) {
-            heroY = 101;
-            Ui.text(dc, 100, 31, cap, paused ? Palette.GOLD : _captionColor,
-                paused ? "PAUSED" : _caption, Ui.CENTER);
-            Ui.text(dc, 100, 46.5, secondIsTitle ? Fonts.title() : cap,
-                secondIsTitle ? Styles.COLOR_TEXT : Palette.GREY,
-                second as String, Ui.CENTER);
-        } else {
-            Ui.text(dc, 100, 42, cap, _captionColor, _caption, Ui.CENTER);
+            var secondFont = secondIsTitle ? Fonts.title() : cap;
+            var secondColor = secondIsTitle ? Styles.COLOR_TEXT : Palette.TEXT_SUB;
+            var secondX = Ui.px(dc, 100);
+            var secondHalf = dc.getTextWidthInPixels(second as String, secondFont) / 2;
+            var secondLimit = nextLeft - Ui.px(dc, 3);
+            if (!paused && secondX + secondHalf > secondLimit) {
+                secondX = secondLimit - secondHalf;
+            }
+            dc.setColor(secondColor, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(secondX, Ui.px(dc, 53), secondFont, second as String, Ui.CENTER);
         }
 
         // Hero: segment time. Longer strings step down a size so the
         // digits never reach the ring.
+        var heroY = 92;
         var clock = Styles.formatClock(eng.segmentElapsedMs(nowMs));
         var len = clock.length();
         var heroFont = len <= 4 ? Fonts.hero() : (len == 5 ? Fonts.heroSm() : Fonts.big());
         Ui.text(dc, 100, heroY, heroFont,
             paused ? Palette.GREY : Styles.COLOR_TEXT, clock, Ui.CENTER);
 
-        // Delta against the cumulative goal — gold ahead, orange behind.
-        // A very long delta slides left rather than run under the MENU tab.
+        // Delta against the cumulative goal inside a subtle tinted capsule.
         var delta = DeltaCalculator.totalDeltaMs(eng, goal as Dictionary, nowMs);
         var deltaText = Styles.formatDelta(delta);
         var mid = Fonts.mid();
+        var deltaColor = Styles.colorForDelta(delta);
+        var deltaBg = Styles.pillBgForDelta(delta);
+        var padX = Ui.px(dc, 5);
+        var boxH = Ui.px(dc, 23);
+        var boxW = dc.getTextWidthInPixels(deltaText, mid) + 2 * padX;
         var deltaX = Ui.px(dc, 100);
-        var deltaHalf = dc.getTextWidthInPixels(deltaText, mid) / 2;
         var deltaLimit = menuLeft - Ui.px(dc, 3);
-        if (deltaX + deltaHalf > deltaLimit) { deltaX = deltaLimit - deltaHalf; }
-        dc.setColor(Styles.colorForDelta(delta), Graphics.COLOR_TRANSPARENT);
-        dc.drawText(deltaX, Ui.px(dc, heroY + 45), mid, deltaText, Ui.CENTER);
+        if (deltaX + boxW / 2 > deltaLimit) { deltaX = deltaLimit - boxW / 2; }
+        var deltaCy = Ui.px(dc, 132);
+        var deltaLeft = deltaX - boxW / 2;
+        var deltaTop = deltaCy - boxH / 2;
+        var deltaR = boxH / 2;
+        dc.setColor(deltaBg, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(deltaLeft, deltaTop, boxW, boxH, deltaR);
+        dc.setColor(deltaColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawRoundedRectangle(deltaLeft, deltaTop, boxW, boxH, deltaR);
+        dc.drawText(deltaX, deltaCy, mid, deltaText, Ui.CENTER);
 
         // Footer: station target (or live pace on a run) above heart rate.
         var foot = _foot;
-        var footColor = Palette.GREY;
+        var footColor = Palette.TEXT_SUB;
         if (_isRun) {
             foot = _paceText();
             footColor = Palette.CYAN;
@@ -298,13 +318,21 @@ class ActiveWorkoutView extends WatchUi.View {
             var info = Activity.getActivityInfo();
             if (info != null) { bpm = info.currentHeartRate; }
         }
-        var hrText = "\u2665 " + (bpm != null ? bpm.toString() : "--");
+        var hrYUnits = 165;
         if (foot != null) {
-            Ui.text(dc, 100, heroY + 65, cap, footColor, foot, Ui.CENTER);
-            Ui.text(dc, 100, heroY + 78.5, cap, Styles.COLOR_TEXT, hrText, Ui.CENTER);
-        } else {
-            Ui.text(dc, 100, heroY + 73, cap, Styles.COLOR_TEXT, hrText, Ui.CENTER);
+            Ui.text(dc, 100, 156, cap, footColor, foot, Ui.CENTER);
+            hrYUnits = 173;
         }
+        var heartStr = "\u2665";
+        var bpmStr = " " + (bpm != null ? bpm.toString() : "--");
+        var hw = dc.getTextWidthInPixels(heartStr, cap);
+        var bw = dc.getTextWidthInPixels(bpmStr, cap);
+        var hrStartX = Ui.px(dc, 100) - (hw + bw) / 2;
+        var hrY = Ui.px(dc, hrYUnits);
+        dc.setColor(Palette.HEART, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(hrStartX, hrY, cap, heartStr, Ui.LEFT);
+        dc.setColor(Styles.COLOR_TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(hrStartX + hw, hrY, cap, bpmStr, Ui.LEFT);
     }
 
     // Counts runs / stations once so captions can say "RUN 4 / 8".
@@ -342,6 +370,7 @@ class ActiveWorkoutView extends WatchUi.View {
             _blockMap, RingModel.durations(eng.records as Array), targets, index);
 
         _captionColor = Styles.colorForSegmentType(type);
+        _pillBg = Styles.pillBgForSegmentType(type);
         _isRun = type.equals(SegmentType.RUN);
         _isLast = index >= segs.size() - 1;
         _name = null;

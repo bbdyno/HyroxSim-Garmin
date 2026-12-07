@@ -111,12 +111,16 @@ module DebugLaunch {
         } else if (id.equals("roxzone_active")) {
             engine = _race(13, 12, false);
         } else if (id.equals("run_long")) {
+            getApp().gpsQuality = 4;
+            getApp().gpsSpeedMps = 3.65;
             engine = _race(12, 754, false);         // 12:34 — five-digit hero
         } else if (id.equals("last")) {
             engine = _race(30, 200, false);         // Wall Balls — FINISH hint
         } else if (id.equals("finished")) {
             engine = _race(31, 0, false);
         } else {
+            getApp().gpsQuality = 4;
+            getApp().gpsSpeedMps = 3.85;             // ~4:19 /KM live pace
             engine = _race(12, 252, false);         // Run 4, 4:12 in
         }
         view.adoptEngine(engine);

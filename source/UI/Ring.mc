@@ -165,12 +165,12 @@ module Ring {
         if (count <= 0) { return; }
         var cx = dc.getWidth() / 2;
         var cy = dc.getHeight() / 2;
-        var pen = Ui.px(dc, 7);
-        var radius = Ui.px(dc, 93);
+        var pen = Ui.px(dc, 5);
+        var radius = Ui.px(dc, 93.5);
         var step = 360.0 / count;
-        // ~3° between blocks; long custom workouts get a tighter gap.
-        var gap = 3.0;
-        if (step < 9.0) { gap = step / 3.0; }
+        // ~3.2° between blocks; long custom workouts get a tighter gap.
+        var gap = 3.2;
+        if (step < 9.6) { gap = step / 3.0; }
         dc.setPenWidth(pen);
         for (var i = 0; i < count; i += 1) {
             var color = solid != null ? solid : colorFor((states as Array<Number>)[i]);

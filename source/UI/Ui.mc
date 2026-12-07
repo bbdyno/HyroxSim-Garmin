@@ -60,27 +60,73 @@ module Ui {
         return Math.sqrt(sq).toFloat();
     }
 
-    // Button hint: a small white tab with black text sitting on the bezel
-    // next to a physical button. All five supported watches have START/STOP
-    // at the upper right (−30°) and BACK at the lower right (+30°), so those
-    // are the only two positions. Returns the tab's left edge in pixels so
-    // callers can keep their own text clear of it.
-    function hint(dc as Graphics.Dc, upper as Boolean, label as String) as Number {
-        var font = Fonts.cap();
-        var boxH = px(dc, 13);
-        var padX = px(dc, 3);
-        var boxW = dc.getTextWidthInPixels(label, font) + 2 * padX;
-        var cy = px(dc, upper ? 62 : 138);
+    // Rounded capsule pill centred at (cxUnits, cyUnits). Returns left edge in pixels.
+    function pill(
+            dc as Graphics.Dc,
+            cxUnits as Numeric,
+            cyUnits as Numeric,
+            padXUnits as Numeric,
+            hUnits as Numeric,
+            bgColor as Number,
+            borderColor as Number,
+            textColor as Number,
+            font as Graphics.FontType,
+            str as String) as Number {
+        var boxH = px(dc, hUnits);
+        var padX = px(dc, padXUnits);
+        var boxW = dc.getTextWidthInPixels(str, font) + 2 * padX;
+        var cx = px(dc, cxUnits);
+        var cy = px(dc, cyUnits);
+        var left = cx - boxW / 2;
         var top = cy - boxH / 2;
-        // The corner farthest from the centre must stay on the glass.
-        var farY = upper ? 55.5 : 144.5;
-        var right = px(dc, 100 + halfChord(98, farY));
-        dc.setColor(Styles.COLOR_TEXT, Graphics.COLOR_TRANSPARENT);
-        dc.fillRectangle(right - boxW, top, boxW, boxH);
-        dc.setColor(Styles.COLOR_BACKGROUND, Graphics.COLOR_TRANSPARENT);
-        // + half the trailing letter-spacing so the word looks centred.
-        dc.drawText(right - boxW / 2 + px(dc, 0.7), cy, font, label, CENTER);
-        return right - boxW;
+        var r = boxH / 2;
+        dc.setColor(bgColor, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(left, top, boxW, boxH, r);
+        dc.setColor(borderColor, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(1);
+        dc.drawRoundedRectangle(left, top, boxW, boxH, r);
+        dc.setColor(textColor, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, cy, font, str, CENTER);
+        return left;
+    }
+
+    // Native Garmin OS button hint: a sleek 4 px bezel arc tick beside the
+    // physical button (upper-right START/STOP at +28°, lower-right BACK at
+    // -28°/332°) paired with a compact dark rounded pill inside the glass.
+    // Returns the pill's left edge in pixels so callers stay clear of it.
+    function hint(dc as Graphics.Dc, upper as Boolean, label as String) as Number {
+        var cx = dc.getWidth() / 2;
+        var cyArc = dc.getHeight() / 2;
+        var tickPen = dc.getWidth() >= 360 ? 4 : 3;
+        var tickR = px(dc, 98.5);
+        var tickColor = upper ? Palette.GOLD : Palette.DIM;
+        dc.setColor(tickColor, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(tickPen);
+        if (upper) {
+            dc.drawArc(cx, cyArc, tickR, Graphics.ARC_COUNTER_CLOCKWISE, 24, 32);
+        } else {
+            dc.drawArc(cx, cyArc, tickR, Graphics.ARC_COUNTER_CLOCKWISE, 328, 336);
+        }
+        dc.setPenWidth(1);
+
+        var font = Fonts.cap();
+        var boxH = px(dc, 12.5);
+        var padX = px(dc, 3.5);
+        var boxW = dc.getTextWidthInPixels(label, font) + 2 * padX;
+        var cy = px(dc, upper ? 56 : 144);
+        var top = cy - boxH / 2;
+        var farY = upper ? 49.5 : 150.5;
+        var right = px(dc, 100 + halfChord(89.5, farY));
+        var left = right - boxW;
+        var r = boxH / 2;
+
+        dc.setColor(Palette.SURFACE_PILL, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(left, top, boxW, boxH, r);
+        dc.setColor(upper ? Palette.GOLD : Palette.BORDER_DIM, Graphics.COLOR_TRANSPARENT);
+        dc.drawRoundedRectangle(left, top, boxW, boxH, r);
+        dc.setColor(upper ? Palette.GOLD : Palette.TEXT_SUB, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(left + boxW / 2, cy, font, label, CENTER);
+        return left;
     }
 
     // True when the baked text fonts can draw every character of `str`
