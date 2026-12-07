@@ -41,6 +41,16 @@ KEY="$ROOT/developer_key.der"
 OUT_DIR="$ROOT/bin"
 OUT_PRG="$OUT_DIR/HyroxSim-$DEVICE.prg"
 
+if [[ ! -f "$KEY" ]]; then
+    echo "🔑 Generating temporary local dev key at $KEY (gitignored)"
+    TMP_PEM="$(mktemp)"
+    openssl genrsa -out "$TMP_PEM" 4096 2>/dev/null
+    openssl pkcs8 -topk8 -inform PEM -outform DER \
+        -in "$TMP_PEM" -out "$KEY" -nocrypt
+    chmod 600 "$KEY"
+    rm -f "$TMP_PEM"
+fi
+
 mkdir -p "$OUT_DIR"
 
 echo "🔨 Building for $DEVICE"

@@ -103,6 +103,18 @@ class ActiveWorkoutView extends WatchUi.View {
         }
     }
 
+    // Re-resolves the benchmark goal when the user changes Goal Tier mid-workout.
+    function reloadGoal() as Void {
+        var tpl = (engine as WorkoutEngine).template as Dictionary;
+        var storedGoal = GoalStore.load();
+        var division = tpl[WorkoutTemplate.DIVISION];
+        hasExplicitGoal = (storedGoal != null && division != null
+                && (storedGoal[GoalStore.DIVISION] as String).equals(division as String));
+        goal = GoalStore.resolve(tpl);
+        _cacheKey = -1;
+        _summary = null;
+    }
+
     // Screenshot hook: swap in an engine that is already mid-race.
     (:debug)
     function adoptEngine(eng as WorkoutEngine) as Void {
@@ -276,7 +288,11 @@ class ActiveWorkoutView extends WatchUi.View {
 
         // Footer: station target (or live pace on a run) above heart rate.
         var foot = _foot;
-        if (_isRun) { foot = _paceText(); }
+        var footColor = Palette.GREY;
+        if (_isRun) {
+            foot = _paceText();
+            footColor = Palette.CYAN;
+        }
         var bpm = hrOverride;
         if (bpm == null) {
             var info = Activity.getActivityInfo();
@@ -284,7 +300,7 @@ class ActiveWorkoutView extends WatchUi.View {
         }
         var hrText = "\u2665 " + (bpm != null ? bpm.toString() : "--");
         if (foot != null) {
-            Ui.text(dc, 100, heroY + 65, cap, Palette.GREY, foot, Ui.CENTER);
+            Ui.text(dc, 100, heroY + 65, cap, footColor, foot, Ui.CENTER);
             Ui.text(dc, 100, heroY + 78.5, cap, Styles.COLOR_TEXT, hrText, Ui.CENTER);
         } else {
             Ui.text(dc, 100, heroY + 73, cap, Styles.COLOR_TEXT, hrText, Ui.CENTER);

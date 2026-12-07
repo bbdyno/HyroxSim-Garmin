@@ -18,10 +18,11 @@ import Toybox.WatchUi;
 //   ▌ 9 DIVISIONS
 //   ───────────────────
 //      MY WORKOUTS           entry: templates pushed from the phone
-//          1 / 2
+//          1 / 3
 //
 // Until the phone app has paired, the second row is a "PAIR PHONE APP"
 // notice instead — it is informational and does nothing on SELECT.
+// The third row lets athletes pick their on-wrist Season 8-9 Goal Tier.
 class HomeView extends WheelView {
 
     function initialize() {
@@ -32,6 +33,7 @@ class HomeView extends WheelView {
 
     function onShow() as Void {
         HomeViewRegistry.setActive(self);
+        _rebuild();
     }
 
     function onHide() as Void {
@@ -62,6 +64,11 @@ class HomeView extends WheelView {
             WatchUi.pushView(cw, new WheelDelegate(cw), WatchUi.SLIDE_LEFT);
             return;
         }
+        if (id.equals("goal_tier")) {
+            var gp = new GoalTierPickerView(null);
+            WatchUi.pushView(gp, new WheelDelegate(gp), WatchUi.SLIDE_LEFT);
+            return;
+        }
         // "info:phone" is a non-interactive notice — no-op on select.
     }
 
@@ -83,18 +90,23 @@ class HomeView extends WheelView {
                 :sub => "GOALS & WORKOUTS"
             });
         }
+        list.add({
+            :id => "goal_tier",
+            :title => "GOAL TIER",
+            :sub => PaceReference.tierLabel(GoalStore.getTier()) + " · S8-9"
+        });
         setItems(list);
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
-        // GPS readiness: white once locked, grey while still looking.
+        // GPS readiness: Emerald once locked, Coral while acquiring, Slate searching.
         var app = getApp();
         if (app.gpsReady()) {
             header2 = "GPS READY";
-            header2Color = Styles.COLOR_TEXT;
+            header2Color = Palette.EMERALD;
         } else if (app.gpsQuality >= 2) {
             header2 = "GPS ACQUIRING";
-            header2Color = Palette.GREY;
+            header2Color = Palette.CORAL;
         } else {
             header2 = "GPS SEARCHING";
             header2Color = Palette.GREY;

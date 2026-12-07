@@ -127,8 +127,11 @@ module RingTests {
         Test.assertEqual(Styles.formatDelta(-12000l), "-0:12");
         Test.assertEqual(Styles.formatDelta(21000l), "+0:21");
         Test.assertEqual(Styles.formatDelta(0l), "-0:00");
-        Test.assertEqual(Styles.colorForDelta(0l), Palette.GOLD);
-        Test.assertEqual(Styles.colorForDelta(1l), Palette.ORANGE);
+        Test.assertEqual(Styles.colorForDelta(0l), Palette.EMERALD);
+        Test.assertEqual(Styles.colorForDelta(1l), Palette.CORAL);
+        Test.assertEqual(Styles.colorForSegmentType(SegmentType.RUN), Palette.CYAN);
+        Test.assertEqual(Styles.colorForSegmentType(SegmentType.ROX_ZONE), Palette.CORAL);
+        Test.assertEqual(Styles.colorForSegmentType(SegmentType.STATION), Palette.GOLD);
         return true;
     }
 

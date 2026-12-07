@@ -154,8 +154,8 @@ module RingModel {
 module Ring {
     function colorFor(state as Number) as Number {
         if (state == RingModel.CURRENT) { return Styles.COLOR_TEXT; }
-        if (state == RingModel.AHEAD)   { return Palette.GOLD; }
-        if (state == RingModel.BEHIND)  { return Palette.ORANGE; }
+        if (state == RingModel.AHEAD)   { return Palette.EMERALD; }
+        if (state == RingModel.BEHIND)  { return Palette.CORAL; }
         return Palette.UPCOMING;
     }
 

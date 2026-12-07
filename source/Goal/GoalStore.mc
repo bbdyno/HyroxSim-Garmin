@@ -8,10 +8,10 @@
 import Toybox.Application;
 import Toybox.Lang;
 
-// Persists the most recently received `goal.set` payload. Read at workout
-// start to populate the delta calculator — phone push is fire-and-forget.
+// Persists the most recently received `goal.set` payload and the user's
+// on-wrist benchmark tier selection (`goal_tier_v1`).
 //
-// Stored shape:
+// Stored goal shape:
 //   {
 //     "division"           => <HyroxDivision string>,
 //     "templateName"       => <String>,
@@ -21,6 +21,7 @@ import Toybox.Lang;
 //   }
 module GoalStore {
     const KEY = "goal_v1";
+    const TIER_KEY = "goal_tier_v1";
     const DIVISION = "division";
     const TEMPLATE_NAME = "templateName";
     const TARGET_TOTAL_MS = "targetTotalMs";
@@ -37,17 +38,30 @@ module GoalStore {
         return raw as Dictionary;
     }
 
+    function getTier() as String {
+        var raw = Application.Storage.getValue(TIER_KEY);
+        if (raw instanceof String && PaceReference.isValidTier(raw as String)) {
+            return raw as String;
+        }
+        return PaceReference.TIER_MEDIAN;
+    }
+
+    function setTier(tier as String) as Void {
+        if (!PaceReference.isValidTier(tier)) { return; }
+        Application.Storage.setValue(TIER_KEY, tier);
+    }
+
     // Resolves the goal to use for a given template. Priority:
-    //   1. Stored goal whose division matches the template.
-    //   2. PaceReference default using `referenceTotalSeconds` × 1000 for ms.
+    //   1. Phone-pushed stored goal whose division matches the template.
+    //   2. PaceReference benchmark scaled by the active on-wrist Goal Tier.
     function resolve(template as Dictionary) as Dictionary {
         var stored = load();
-        var division = template[WorkoutTemplate.DIVISION] as String;
-        if (stored != null
+        var division = template[WorkoutTemplate.DIVISION] as String?;
+        if (stored != null && division != null
                 && (stored[DIVISION] as String).equals(division)) {
             return _adaptToTemplate(stored, template);
         }
-        var defaultSeconds = PaceReference.referenceTotalSeconds(division);
+        var defaultSeconds = PaceReference.referenceTotalSecondsForTier(division, getTier());
         var segTargets = PaceReference.defaultTargetsForPreset(template, defaultSeconds);
         var segMs = new Array<Long>[segTargets.size()];
         for (var i = 0; i < segTargets.size(); i += 1) {

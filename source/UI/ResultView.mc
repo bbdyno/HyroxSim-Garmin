@@ -15,16 +15,31 @@ import Toybox.WatchUi;
 //
 //          FINISH            caption ("ENDED EARLY" when cut short)
 //         1:14:32            total time — the hero
-//          -0:28             against the goal
-//      BURPEE BJ +0:34       the station that cost the most time
+//          -0:28             against the goal (emerald ahead / coral behind)
+//   ───────────────────
+//   ▌ RUN          41:40     Run / RoxZone / Station phase totals
+//   ▌ ROX           6:15
+//   ▌ STA          39:54
 //
-// The ring shows every block gold (beat its goal) or orange (did not).
+// The ring shows every block emerald (beat its goal) or coral (did not).
 class ResultSummary {
 
     public var states as Array<Number>;
     public var totalMs as Long;
     public var deltaMs as Long;
     public var complete as Boolean;
+
+    public var runMs as Long;
+    public var roxMs as Long;
+    public var stationMs as Long;
+    public var runTargetMs as Long;
+    public var roxTargetMs as Long;
+    public var stationTargetMs as Long;
+    public var hasRox as Boolean;
+
+    public var worstName as String?;
+    public var worstDeltaMs as Long;
+    public var worstTargetMs as Long;
     public var worstLine as String?;
     public var worstBehind as Boolean;
 
@@ -41,15 +56,49 @@ class ResultSummary {
             totalMs, records.size(), segs.size(), targets,
             (goal[GoalStore.TARGET_TOTAL_MS] as Number or Long).toLong());
 
+        runMs = 0l;
+        roxMs = 0l;
+        stationMs = 0l;
+        runTargetMs = 0l;
+        roxTargetMs = 0l;
+        stationTargetMs = 0l;
+        hasRox = false;
+
+        for (var i = 0; i < records.size(); i += 1) {
+            var rec = records[i] as Dictionary;
+            var type = rec[SegmentRecord.TYPE] as String;
+            var dur = SegmentRecord.activeDurationMs(rec);
+            var tgt = (targets != null && i < targets.size() && targets[i] != null)
+                ? (targets[i] as Number or Long).toLong() : 0l;
+
+            if (type.equals(SegmentType.RUN)) {
+                runMs += dur;
+                runTargetMs += tgt;
+            } else if (type.equals(SegmentType.ROX_ZONE)) {
+                hasRox = true;
+                roxMs += dur;
+                roxTargetMs += tgt;
+            } else if (type.equals(SegmentType.STATION)) {
+                stationMs += dur;
+                stationTargetMs += tgt;
+            }
+        }
+
+        worstName = null;
+        worstDeltaMs = 0l;
+        worstTargetMs = 0l;
         worstLine = null;
         worstBehind = false;
         var worst = RingModel.worstStation(records, targets);
         if (worst >= 0 && worst < segs.size()) {
             var kind = (segs[worst] as Dictionary)[WorkoutSegment.STATION_KIND];
-            var delta = SegmentRecord.activeDurationMs(records[worst] as Dictionary)
-                - ((targets as Array)[worst] as Number or Long).toLong();
-            worstLine = (kind != null ? StationKind.shortName(kind as String) : "STATION")
-                + " " + Styles.formatDelta(delta);
+            var targetMs = ((targets as Array)[worst] as Number or Long).toLong();
+            var delta = SegmentRecord.activeDurationMs(records[worst] as Dictionary) - targetMs;
+            var name = (kind != null ? StationKind.shortName(kind as String) : "STATION");
+            worstName = name;
+            worstDeltaMs = delta;
+            worstTargetMs = targetMs;
+            worstLine = name + " " + Styles.formatDelta(delta);
             worstBehind = delta > 0l;
         }
     }
@@ -57,27 +106,44 @@ class ResultSummary {
     function draw(dc as Graphics.Dc) as Void {
         var cap = Fonts.cap();
         Ring.draw(dc, states, states.size(), null);
-        Ui.text(dc, 100, 46, cap, Palette.GREY,
+        Ui.text(dc, 100, 42, cap, Palette.GREY,
             complete ? "FINISH" : "ENDED EARLY", Ui.CENTER);
-        Ui.text(dc, 100, 84, Fonts.big(), Styles.COLOR_TEXT,
+        Ui.text(dc, 100, 81, Fonts.big(), Styles.COLOR_TEXT,
             Styles.formatClock(totalMs), Ui.CENTER);
-        Ui.text(dc, 100, 117, Fonts.mid(), Styles.colorForDelta(deltaMs),
+        Ui.text(dc, 100, 109, Fonts.mid(), Styles.colorForDelta(deltaMs),
             Styles.formatDelta(deltaMs), Ui.CENTER);
-        if (worstLine != null) {
-            Ui.text(dc, 100, 153, cap,
-                worstBehind ? Palette.ORANGE : Palette.GOLD,
-                worstLine as String, Ui.CENTER);
-        }
+
+        // Keep horizontal span inside x=44..143 so SAVE (y=62) and DONE (y=138)
+        // button hints remain unobstructed on all round panels down to 260 px.
+        Ui.hairline(dc, 122, 44, 143);
+        _drawSplitSummaryRow(dc, 132, Palette.CYAN, "RUN",
+            Styles.formatClock(runMs), Styles.COLOR_TEXT);
+        _drawSplitSummaryRow(dc, 144.5, Palette.CORAL, "ROX",
+            hasRox ? Styles.formatClock(roxMs) : "--",
+            hasRox ? Styles.COLOR_TEXT : Palette.DIM);
+        _drawSplitSummaryRow(dc, 157, Palette.GOLD, "STA",
+            Styles.formatClock(stationMs), Styles.COLOR_TEXT);
+    }
+
+    private function _drawSplitSummaryRow(
+            dc as Graphics.Dc,
+            yUnits as Numeric,
+            accentColor as Number,
+            label as String,
+            value as String,
+            valueColor as Number) as Void {
+        var cap = Fonts.cap();
+        dc.setColor(accentColor, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(Ui.px(dc, 44), Ui.px(dc, yUnits - 4), Ui.px(dc, 2.5), Ui.px(dc, 8));
+        Ui.text(dc, 50, yUnits, cap, accentColor, label, Ui.LEFT);
+        Ui.text(dc, 143, yUnits, cap, valueColor, value, Ui.RIGHT);
     }
 }
 
-// Post-workout screen (End workout → here). Page 0 is the summary; DOWN
-// pages through the splits, four segments per page:
-//
-//   ▌ RUN 1            4:10      label + time
-//   ▌ GOAL 4:24       -0:14      goal + delta (gold ahead / orange behind)
-//
-// All rows share one column, inset to clear the round bezel.
+// Post-workout screen (End workout → here).
+//   Page 0: Finish summary (total, goal delta, Run / Rox / Station totals)
+//   Page 1: Breakdown (Run / RoxZone / Station vs goal deltas + slowest station)
+//   Page 2+: Individual segment splits, 4 rows per page
 class ResultView extends WatchUi.View {
 
     static const ROWS_PER_PAGE = 4;
@@ -97,7 +163,7 @@ class ResultView extends WatchUi.View {
 
     function pageCount() as Number {
         var rows = ((engine as WorkoutEngine).records as Array).size();
-        return 1 + (rows + ROWS_PER_PAGE - 1) / ROWS_PER_PAGE;
+        return 2 + (rows + ROWS_PER_PAGE - 1) / ROWS_PER_PAGE;
     }
 
     // Moves by whole pages; clamps at both ends.
@@ -121,9 +187,9 @@ class ResultView extends WatchUi.View {
             _summary.draw(dc);
             if (pages > 1) {
                 // More below: caption + a small down arrow.
-                Ui.text(dc, 100, 169, cap, Palette.DIM, "SPLITS", Ui.CENTER);
+                Ui.text(dc, 100, 171, cap, Palette.DIM, "SPLITS", Ui.CENTER);
                 var ax = Ui.px(dc, 100);
-                var ay = Ui.px(dc, 177.5);
+                var ay = Ui.px(dc, 179.5);
                 var s = Ui.px(dc, 3.5);
                 dc.setColor(Palette.DIM, Graphics.COLOR_TRANSPARENT);
                 dc.fillPolygon([[ax - s, ay], [ax + s, ay], [ax, ay + s]] as Array<Graphics.Point2D>);
@@ -132,9 +198,14 @@ class ResultView extends WatchUi.View {
             return;
         }
 
+        if (_page == 1) {
+            _drawBreakdownPage(dc, pages);
+            return;
+        }
+
         var records = (engine as WorkoutEngine).records as Array;
         Ui.text(dc, 100, 27, cap, Palette.GOLD, "SPLITS", Ui.CENTER);
-        var first = (_page - 1) * ROWS_PER_PAGE;
+        var first = (_page - 2) * ROWS_PER_PAGE;
         for (var row = 0; row < ROWS_PER_PAGE; row += 1) {
             var idx = first + row;
             if (idx >= records.size()) { break; }
@@ -142,6 +213,69 @@ class ResultView extends WatchUi.View {
         }
         Ui.text(dc, 100, 172, cap, Palette.DIM,
             _page.toString() + " / " + (pages - 1).toString(), Ui.CENTER);
+    }
+
+    private function _drawBreakdownPage(dc as Graphics.Dc, pages as Number) as Void {
+        var cap = Fonts.cap();
+        Ui.text(dc, 100, 27, cap, Palette.GOLD, "BREAKDOWN", Ui.CENTER);
+
+        _drawBreakdownRow(dc, 41, 29, false, Palette.CYAN, "RUN",
+            _summary.runMs, _summary.runTargetMs, true);
+        _drawBreakdownRow(dc, 70, 29, true, Palette.CORAL, "ROX ZONE",
+            _summary.roxMs, _summary.roxTargetMs, _summary.hasRox);
+        _drawBreakdownRow(dc, 99, 29, true, Palette.GOLD, "STATION",
+            _summary.stationMs, _summary.stationTargetMs, true);
+
+        if (_summary.worstName != null) {
+            var barColor = _summary.worstBehind ? Palette.CORAL : Palette.EMERALD;
+            var actualWorst = _summary.worstTargetMs + _summary.worstDeltaMs;
+            _drawBreakdownRow(dc, 128, 29, true, barColor,
+                "SLOW " + (_summary.worstName as String),
+                actualWorst, _summary.worstTargetMs, true);
+        }
+
+        Ui.text(dc, 100, 172, cap, Palette.DIM,
+            "1 / " + (pages - 1).toString(), Ui.CENTER);
+    }
+
+    private function _drawBreakdownRow(
+            dc as Graphics.Dc,
+            top as Number,
+            height as Number,
+            divider as Boolean,
+            barColor as Number,
+            label as String,
+            actualMs as Long,
+            targetMs as Long,
+            active as Boolean) as Void {
+        var cap = Fonts.cap();
+        var half = Ui.halfChord(97, 41);
+        var left = 100 - half + 5;
+        var right = 100 + half - 5;
+
+        if (divider) { Ui.hairline(dc, top, left, right); }
+
+        dc.setColor(barColor, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(Ui.px(dc, left), Ui.px(dc, top + 5), Ui.px(dc, 2.5), Ui.px(dc, height - 10));
+
+        var textLeft = left + 7;
+        var y1 = top + 9;
+        var y2 = top + 21;
+        Ui.text(dc, textLeft, y1, cap, Styles.COLOR_TEXT,
+            Ui.fit(dc, label, cap, Ui.px(dc, right - textLeft - 38)), Ui.LEFT);
+        if (!active) {
+            Ui.text(dc, right, y1, cap, Palette.DIM, "--", Ui.RIGHT);
+            Ui.text(dc, textLeft, y2, cap, Palette.DIM, "ROX OFF", Ui.LEFT);
+            return;
+        }
+        Ui.text(dc, right, y1, cap, Styles.COLOR_TEXT, Styles.formatClock(actualMs), Ui.RIGHT);
+        if (targetMs > 0l) {
+            var deltaMs = actualMs - targetMs;
+            Ui.text(dc, textLeft, y2, cap, Palette.DIM,
+                "GOAL " + Styles.formatClock(targetMs), Ui.LEFT);
+            Ui.text(dc, right, y2, cap, Styles.colorForDelta(deltaMs),
+                Styles.formatDelta(deltaMs), Ui.RIGHT);
+        }
     }
 
     private function _drawRow(
@@ -163,9 +297,7 @@ class ResultView extends WatchUi.View {
 
         if (divider) { Ui.hairline(dc, top, left, right); }
 
-        var barColor = Palette.GREY;
-        if (type.equals(SegmentType.RUN)) { barColor = Palette.BLUE; }
-        if (type.equals(SegmentType.STATION)) { barColor = Palette.GOLD; }
+        var barColor = Styles.colorForSegmentType(type);
         dc.setColor(barColor, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(Ui.px(dc, left), Ui.px(dc, top + 5), Ui.px(dc, 2.5), Ui.px(dc, height - 10));
 

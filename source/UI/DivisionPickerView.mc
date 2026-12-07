@@ -18,20 +18,30 @@ class DivisionPickerView extends WheelView {
     function initialize() {
         WheelView.initialize("DIVISION");
         hintLabel = "OK";
+        _rebuild();
+    }
+
+    function onShow() as Void {
+        _rebuild();
+    }
+
+    private function _rebuild() as Void {
         var stored = GoalStore.load();
+        var tier = GoalStore.getTier();
+        var tierTag = PaceReference.tierShortLabel(tier);
         var all = HyroxDivision.all();
         var list = [] as Array<Dictionary>;
         for (var i = 0; i < all.size(); i += 1) {
             var d = all[i] as String;
             // Phone-pushed goal when there is one for this division,
-            // otherwise the reference finish time.
+            // otherwise the active Season 8-9 Goal Tier reference time.
             var timeLabel;
             if (stored != null && (stored[GoalStore.DIVISION] as String).equals(d)) {
                 timeLabel = "GOAL " + Styles.formatClock(
                     (stored[GoalStore.TARGET_TOTAL_MS] as Number or Long).toLong());
             } else {
-                timeLabel = "REF " + Styles.formatClock(
-                    PaceReference.referenceTotalSeconds(d).toLong() * 1000l);
+                timeLabel = tierTag + " " + Styles.formatClock(
+                    PaceReference.referenceTotalSecondsForTier(d, tier).toLong() * 1000l);
             }
             list.add({
                 :id => d,

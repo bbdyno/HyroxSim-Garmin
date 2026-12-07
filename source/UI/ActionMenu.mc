@@ -18,8 +18,16 @@ class ActionMenu extends WheelView {
         WheelView.initialize("WORKOUT");
         view = v;
         hintLabel = "OK";
+        _rebuild();
+    }
+
+    function onShow() as Void {
+        _rebuild();
+    }
+
+    private function _rebuild() as Void {
         var list = [] as Array<Dictionary>;
-        var eng = v.engine as WorkoutEngine;
+        var eng = view.engine as WorkoutEngine;
         // The workout screen has no room for the running total — it is
         // one press away here (and on the paused screen).
         header2 = "TOTAL " + Styles.formatClock(eng.totalElapsedMs(ActiveWorkoutView.nowMs()));
@@ -30,6 +38,13 @@ class ActionMenu extends WheelView {
         }
         list.add({ :id => "end", :title => "END WORKOUT", :sub => "SAVE & EXIT" });
         list.add({ :id => "discard", :title => "DISCARD", :sub => "EXIT, DON'T SAVE" });
+        if (!view.hasExplicitGoal) {
+            list.add({
+                :id => "goal_tier",
+                :title => "GOAL TIER",
+                :sub => PaceReference.tierLabel(GoalStore.getTier()) + " · S8-9"
+            });
+        }
         list.add({ :id => "cancel", :title => "CANCEL", :sub => "BACK TO WORKOUT" });
         setItems(list);
     }
@@ -50,6 +65,11 @@ class ActionMenu extends WheelView {
             engine.resume(nowMs);
             WatchUi.popView(WatchUi.SLIDE_DOWN);
             WatchUi.requestUpdate();
+            return;
+        }
+        if (id.equals("goal_tier")) {
+            var picker = new GoalTierPickerView(view);
+            WatchUi.pushView(picker, new WheelDelegate(picker), WatchUi.SLIDE_LEFT);
             return;
         }
         if (id.equals("end")) {
